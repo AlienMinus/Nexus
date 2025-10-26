@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus AI Assistant</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #121212;
+            color: #e0e0e0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            flex-direction: column;
+        }
+        #container {
+            background-color: #1e1e1e;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            text-align: center;
+            width: 90%;
+            max-width: 600px;
+        }
+        h1 {
+            color: #bb86fc;
+            margin-bottom: 0.5rem;
+        }
+        p {
+            color: #b3b3b3;
+            margin-top: 0;
+        }
+        #status {
+            margin: 1.5rem 0;
+            font-size: 1.1rem;
+            min-height: 25px;
+            transition: color 0.3s ease;
+        }
+        #visualizer {
+            display: none; /* Hidden by default */
+            width: 100%;
+            height: 100px;
+            margin: 1.5rem 0;
+        }
+        .button-container {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        button {
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.2s;
+            outline: none;
+        }
+        #talkButton {
+            background-color: #bb86fc;
+            color: #121212;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.2s;
+            outline: none;
+        }
+        #callMeButton {
+            background-color: #03dac6;
+            color: #121212;
+        }
+        #talkButton:hover {
+            background-color: #a06cd5;
+        }
+        #talkButton:active {
+            transform: scale(0.95);
+        }
+        #callMeButton:hover {
+            background-color: #018786;
+        }
+        #callMeButton:active {
+            transform: scale(0.95);
+        }
+        #talkButton.listening {
+            background-color: #03dac6;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(3, 218, 198, 0.7); }
+            70% { box-shadow: 0 0 0 20px rgba(3, 218, 198, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(3, 218, 198, 0); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="container">
+        <h1>Nexus AI</h1>
+        <p>Your Personal Voice Assistant</p>
+        <div id="status" style="min-height: 100px; display: flex; align-items: center; justify-content: center;">Click the button and start speaking.</div>
+        <canvas id="visualizer"></canvas>
+        <div class="button-container">
+            <button id="talkButton">Talk to Nexus</button>
+        </div>
+    </div>
+
+    <script>
+        const talkButton = document.getElementById('talkButton');
+        const statusDiv = document.getElementById('status');
+        const visualizer = document.getElementById('visualizer');
+        const canvasCtx = visualizer.getContext('2d');
+
+        // Check for browser support
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recognition = SpeechRecognition ? new SpeechRecognition() : null;
+
+        if (!recognition) {
+            statusDiv.textContent = "Sorry, your browser doesn't support Speech Recognition.";
+            talkButton.disabled = true;
+        } else {
+            recognition.continuous = false;
+            recognition.lang = 'en-IN';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            talkButton.addEventListener('click', () => {
+                recognition.start();
+                statusDiv.textContent = "Listening...";
+                talkButton.classList.add('listening');
+                talkButton.textContent = 'Listening...';
+            });
+
+            recognition.onresult = (event) => {
+                const query = event.results[0][0].transcript;
+                statusDiv.textContent = `You said: "${query}"`;
+                getNexusResponse(query);
+            };
+
+            recognition.onspeechend = () => {
+                recognition.stop();
+                talkButton.classList.remove('listening');
+                talkButton.textContent = 'Talk to Nexus';
+            };
+
+            recognition.onerror = (event) => {
+                statusDiv.textContent = 'Error occurred in recognition: ' + event.error;
+                talkButton.classList.remove('listening');
+                talkButton.textContent = 'Talk to Nexus';
+            };
+        }
+
+        let animationId;
+        function drawWave() {
+            const width = visualizer.width;
+            const height = visualizer.height;
+            const time = Date.now();
+            const numBars = 64; // More bars for a more detailed look
+
+            canvasCtx.clearRect(0, 0, width, height);
+            
+            const barWidth = width / numBars;
+
+            for (let i = 0; i < numBars; i++) {
+                // Combine two sine waves for a more "distorted" and catchy effect
+                const sin1 = Math.sin((i / numBars) * 10 + time * 0.002);
+                const sin2 = Math.sin((i / numBars) * 5 + time * 0.005);
+                
+                // Modulate the height based on the combined waves
+                const barHeight = (sin1 + sin2 + 2) / 4 * height * 0.8 + (height * 0.1);
+
+                // Add a subtle color variation based on height
+                const hue = 271; // Base purple hue
+                const saturation = 91;
+                const lightness = (barHeight / height) * 50 + 30; // Brighter for taller bars
+                canvasCtx.fillStyle = `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+
+                const x = i * barWidth;
+                const y = (height - barHeight) / 2;
+                canvasCtx.fillRect(x, y, barWidth - 2, barHeight); // barWidth - 2 for spacing
+            }
+
+            animationId = requestAnimationFrame(drawWave);
+        }
+
+        function startVisualization() {
+            statusDiv.style.display = 'none';
+            visualizer.style.display = 'block';
+            visualizer.width = visualizer.offsetWidth;
+            visualizer.height = 100;
+            if (animationId) cancelAnimationFrame(animationId);
+            drawWave();
+        }
+
+        function stopVisualization() {
+            if (animationId) cancelAnimationFrame(animationId);
+            visualizer.style.display = 'none';
+            statusDiv.style.display = 'flex';
+            statusDiv.textContent = "Click the button and start speaking.";
+        }
+
+        function speak(text) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 0.9;
+            utterance.lang = 'en-IN'; // Match the recognition language for consistency
+            utterance.pitch = 1;
+            utterance.onstart = startVisualization;
+            utterance.onend = stopVisualization;
+            utterance.onerror = stopVisualization; // Also stop on error
+            window.speechSynthesis.speak(utterance);
+        }
+
+        async function getNexusResponse(query) {
+            if (!query) return;
+
+            // Exit phrases handled on the frontend
+            const exitWords = ["exit", "quit", "stop", "goodbye", "bye"];
+            if (exitWords.some(word => query.toLowerCase().includes(word))) {
+                const goodbyeMessage = "Goodbye. Closing the conversation.";
+                statusDiv.textContent = goodbyeMessage;
+                speak(goodbyeMessage);
+                return;
+            }
+
+            statusDiv.textContent = "Nexus is thinking...";
+            try {
+                const response = await fetch('/ask', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ query: query }),
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                const reply = data.reply;
+
+                speak(reply);
+
+            } catch (error) {
+                console.error('Error fetching response:', error);
+                const errorMessage = "Sorry, I'm having trouble connecting. Please try again later.";
+                statusDiv.textContent = errorMessage;
+                speak(errorMessage);
+            }
+        }
+    </script>
+
+</body>
+</html>
